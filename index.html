@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자비스 1단계</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분하고 친근한 개인 비서
+   IDEA: 탁상용 무전기/인터폰 — 누르고 말하면 대답한다
+   PICTURE: 화면 가운데 큰 원형 마이크 버튼, 듣는 중에는 물결이 퍼짐
+   COLOUR and TYPE: 따뜻한 흰 바탕, 짙은 잉크, 청록 포인트 / IBM Plex Sans KR
+   LAYOUT: 한 열, 위에서 아래로 — 버튼, 실시간 글자, 대화 기록, 설정 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#121414);--panel:light-dark(#ffffff,#1c1f1f);--ink:light-dark(#1b1d1d,#eceae4);--muted:light-dark(#5d6262,#a3a8a6);--line:light-dark(#dedad2,#2e3232);--acc:light-dark(#0b7a75,#3fc1b8);--accInk:light-dark(#ffffff,#081312);--warn:light-dark(#a3361f,#f08a6f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:clamp(24px,5vw,56px) max(5vw,16px) 64px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 28px}
+button,select,input{font:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>자비스, 들리니?</h1>
+<p class="sub">버튼을 누르고 한국어로 말해보세요. 들은 말을 글자로 적고, 소리 내어 다시 읽어줍니다.</p>
+
+<style>
+.stage{display:grid;place-items:center;padding:28px 0 20px}
+.orb{position:relative;width:min(220px,58vw);aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--acc) 70%,#fff) 0%,var(--acc) 55%,color-mix(in srgb,var(--acc) 70%,#000) 100%);color:var(--accInk);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--acc) 80%,transparent);transition:transform .15s}
+.orb:active{transform:scale(.97)}
+.orb svg{width:34%;height:34%}
+.orb::before,.orb::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--acc);opacity:0}
+.listening .orb::before{animation:ring 1.6s ease-out infinite}
+.listening .orb::after{animation:ring 1.6s ease-out .8s infinite}
+@keyframes ring{from{transform:scale(1);opacity:.7}to{transform:scale(1.45);opacity:0}}
+.state{margin-top:18px;font-weight:600;min-height:1.6em;text-align:center}
+.live{min-height:3.2em;margin:4px 0 0;text-align:center;color:var(--muted);font-size:18px}
+.err{color:var(--warn)}
+</style>
+<section class="stage" id="stage">
+  <button class="orb" id="mic" aria-label="말하기 시작">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <div class="state" id="state">대기 중</div>
+  <p class="live" id="live"></p>
+</section>
+
+<style>
+.typed{display:flex;gap:8px;margin:8px 0 28px}
+.typed input{flex:1;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-size:16px}
+.btn{height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<form class="typed" id="typed">
+  <input id="txt" placeholder="마이크가 안 되면 여기에 입력해도 돼요" autocomplete="off">
+  <button class="btn pri" type="submit">보내기</button>
+</form>
+
+<style>
+.log h2,.set h2{font-size:20px;margin:0 0 12px}
+.log ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.msg{padding:12px 16px;border-radius:14px;max-width:85%;overflow-wrap:anywhere}
+.me{background:var(--panel);border:1px solid var(--line);justify-self:end}
+.ai{background:color-mix(in srgb,var(--acc) 14%,var(--panel));justify-self:start}
+.msg small{display:block;color:var(--muted);font-size:13px}
+.empty{color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px;flex-wrap:wrap}
+</style>
+<section class="log">
+  <div class="row"><h2>대화 기록</h2><button class="btn" id="clear" type="button">지우기</button></div>
+  <ol id="list"></ol>
+  <p class="empty" id="empty">아직 대화가 없어요.</p>
+</section>
+
+<style>
+.set{margin-top:36px;padding-top:24px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+label{display:grid;gap:6px;font-size:14px;color:var(--muted)}
+select,input[type=range]{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0 10px;width:100%}
+input[type=range]{padding:0;accent-color:var(--acc)}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.note{font-size:14px;color:var(--muted);margin-top:20px}
+</style>
+<section class="set">
+  <h2>설정</h2>
+  <div class="grid">
+    <label>목소리<select id="voice"></select></label>
+    <label>말하기 속도 <span id="rateV">1.0</span><input type="range" id="rate" min="0.6" max="1.6" step="0.1" value="1"></label>
+    <label class="chk"><input type="checkbox" id="speak" checked>소리 내어 읽어주기</label>
+  </div>
+  <p class="note">1단계라서 아직 "생각"은 하지 않고, 들은 말을 그대로 되돌려줘요. 음성 인식은 크롬에서 가장 잘 되고, 인터넷 연결이 필요해요.</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'),mic=$('mic'),state=$('state'),live=$('live'),list=$('list'),empty=$('empty');
+const voiceSel=$('voice'),rate=$('rate'),rateV=$('rateV'),speakChk=$('speak');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,finalText='';
+
+function setState(t,isErr){state.textContent=t;state.className='state'+(isErr?' err':'')}
+function time(){const d=new Date();return d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}
+
+function add(who,text){
+  const li=document.createElement('li');
+  li.className='msg '+(who==='me'?'me':'ai');
+  const s=document.createElement('small');
+  s.textContent=(who==='me'?'나':'자비스')+' · '+time();
+  const p=document.createElement('div');p.textContent=text;
+  li.append(s,p);list.append(li);empty.hidden=true;
+  li.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+/* 음성 출력 */
+let voices=[];
+function loadVoices(){
+  if(!('speechSynthesis' in window)){voiceSel.innerHTML='<option>이 브라우저는 음성 출력을 지원하지 않아요</option>';return}
+  voices=speechSynthesis.getVoices();
+  const ko=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('ko'));
+  const use=ko.length?ko:voices;
+  voiceSel.innerHTML='';
+  use.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';voiceSel.append(o)});
+  if(!use.length){const o=document.createElement('option');o.textContent='사용 가능한 목소리 없음';voiceSel.append(o)}
+}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}else loadVoices();
+
+function say(text){
+  if(!speakChk.checked||!('speechSynthesis' in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='ko-KR';u.rate=parseFloat(rate.value);
+  const v=voices.find(x=>x.name===voiceSel.value);if(v)u.voice=v;
+  u.onstart=()=>setState('말하는 중…');
+  u.onend=()=>{if(!listening)setState('대기 중')};
+  speechSynthesis.speak(u);
+}
+
+/* 1단계 "두뇌": 들은 말을 그대로 돌려주기 */
+function respond(text){
+  const reply='"'+text+'" 라고 들었어요.';
+  add('ai',reply);say(reply);
+}
+function handle(text){text=text.trim();if(!text)return;add('me',text);respond(text)}
+
+/* 음성 인식 */
+if(!SR){
+  setState('이 브라우저는 음성 인식을 지원하지 않아요. 크롬에서 열어주세요. 아래 입력창은 쓸 수 있어요.',true);
+  mic.disabled=true;mic.style.opacity=.5;
+}else{
+  rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=false;
+  rec.onstart=()=>{listening=true;finalText='';stage.classList.add('listening');setState('듣는 중… 말씀하세요');live.textContent='';mic.setAttribute('aria-label','듣기 멈추기')};
+  rec.onresult=e=>{
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const r=e.results[i];
+      if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;
+    }
+    live.textContent=finalText+interim;
+  };
+  rec.onerror=e=>{
+    const m={'not-allowed':'마이크 권한이 막혀 있어요. 주소창 옆 자물쇠 아이콘에서 마이크를 허용해주세요.','service-not-allowed':'마이크 권한이 막혀 있어요. 주소창 옆 자물쇠 아이콘에서 마이크를 허용해주세요.','no-speech':'아무 말도 들리지 않았어요. 다시 눌러서 말해보세요.','network':'음성 인식에 인터넷 연결이 필요해요.','audio-capture':'마이크를 찾을 수 없어요. 마이크가 연결돼 있는지 확인해주세요.'};
+    setState(m[e.error]||('오류가 났어요: '+e.error),true);
+  };
+  rec.onend=()=>{
+    listening=false;stage.classList.remove('listening');mic.setAttribute('aria-label','말하기 시작');
+    if(finalText.trim()){live.textContent='';handle(finalText)}
+    else if(state.className==='state')setState('대기 중');
+  };
+  mic.addEventListener('click',()=>{
+    if(listening){rec.stop();return}
+    if('speechSynthesis' in window)speechSynthesis.cancel();
+    try{rec.start()}catch(err){setState('잠시 후 다시 눌러주세요.',true)}
+  });
+}
+
+$('typed').addEventListener('submit',e=>{e.preventDefault();const t=$('txt');handle(t.value);t.value=''});
+$('clear').addEventListener('click',()=>{list.innerHTML='';empty.hidden=false});
+rate.addEventListener('input',()=>{rateV.textContent=parseFloat(rate.value).toFixed(1)});
+}
+</script>
+</body>
+</html>
